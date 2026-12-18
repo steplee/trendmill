@@ -1,0 +1,20 @@
+[package]
+name = "trendmill"
+version = "0.1.0"
+edition = "2021"
+[lib]
+name = "_native"
+crate-type = ["rlib", "cdylib"]
+[features]
+python = ["dep:pyo3", "dep:fs2", "pyo3/extension-module"]
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.6", features = ["cors"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+bincode = "1"
+crc32fast = "1"
+walkdir = "2"
+fs2 = { version = "0.4", optional = true }
+pyo3 = { version = "0.23", optional = true, features = ["abi3-py310"] }
