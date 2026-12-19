@@ -255,9 +255,11 @@ function panel(key) {
     body.addEventListener('click', event => {
       const image = event.target.closest('img');
       if (!image || !body.contains(image)) return;
-      image.classList.toggle('image-expanded');
-      image.setAttribute('aria-expanded',String(image.classList.contains('image-expanded')));
-      image.title = image.classList.contains('image-expanded') ? 'Click to fit image' : 'Click to view full size';
+      const expanded = image.classList.toggle('image-expanded');
+      if (expanded) state.expandedImages.add(image.dataset.run);
+      else state.expandedImages.delete(image.dataset.run);
+      image.setAttribute('aria-expanded',String(expanded));
+      image.title = expanded ? 'Click to fit image' : 'Click to view full size';
     });
     body.addEventListener('keydown', event => {
       if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('img')) {
@@ -266,7 +268,7 @@ function panel(key) {
       }
     });
   }
-  const state = {kind,tag,card,body,controls,version:0};
+  const state = {kind,tag,card,body,controls,version:0,expandedImages:new Set()};
   if (kind !== 'scalars') {
     const label = create('label','Step ');
     const stepLabel = create('output');
@@ -957,18 +959,21 @@ async function refreshPanel(state, snapshotOnly = false) {
         const response = await fetch(runApi(run,'/image?'+query));
         const figure = create('figure');
         const caption = create('figcaption',response.ok
-          ? runLabel(run)+' · step '+response.headers.get('x-trendmill-step')
-          : runLabel(run)+' · No image in range');
+          ? run.name+' · step '+response.headers.get('x-trendmill-step')
+          : run.name+' · No image in range');
         caption.className = 'image-panel-caption';
         caption.dataset.run = runKey(run);
         caption.style.setProperty('--run-color',runColor(runKey(run)));
         if(response.ok){
           const image = create('img');
-          image.alt = state.tag + ' from ' + runLabel(run);
+          image.alt = state.tag + ' from ' + run.name;
+          image.dataset.run = runKey(run);
           image.tabIndex = 0;
           image.setAttribute('role','button');
-          image.setAttribute('aria-expanded','false');
-          image.title = 'Click to view full size';
+          const expanded = state.expandedImages.has(runKey(run));
+          if (expanded) image.classList.add('image-expanded');
+          image.setAttribute('aria-expanded',String(expanded));
+          image.title = expanded ? 'Click to fit image' : 'Click to view full size';
           image.src = URL.createObjectURL(await response.blob());
           image.onload = image.onerror = () => URL.revokeObjectURL(image.src);
           figure.append(caption,image);
