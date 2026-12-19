@@ -155,10 +155,13 @@ function tree(parent, entries, changed, groupChanged) {
     for (let i=0; i<parts.length-1; i++) {
       const prefix = parts.slice(0,i+1).join('/');
       if (!branches.has(prefix)) {
+        const branchRow = create('div');
+        branchRow.className = 'tree-branch';
         const branch = create('details');
         branch.dataset.path = prefix;
         branch.open = !known.has(prefix) || opened.has(prefix);
         branch.append(create('summary',parts[i]));
+        branchRow.append(branch);
         if (groupChanged) {
           const descendants = entries.filter(item => item.path === prefix || item.path.startsWith(prefix + '/'));
           const selected = descendants.filter(item => item.checked).length;
@@ -175,14 +178,15 @@ function tree(parent, entries, changed, groupChanged) {
             event.stopPropagation();
             groupChanged(prefix,descendants,allSelected);
           };
-          branch.append(toggle);
+          branchRow.append(toggle);
         }
-        container.append(branch);
+        container.append(branchRow);
         branches.set(prefix,branch);
       }
       container = branches.get(prefix);
     }
     const label = create('label');
+    if (parent.id === 'metrics') label.title = entry.path;
     const box = create('input');
     box.type = 'checkbox';
     box.checked = entry.checked;
@@ -298,8 +302,13 @@ function panel(key) {
   } else {
     const heading = create('div');
     heading.className = 'metric-panel-heading';
-    const headingTitle = create('h3',title);
+    const headingTitle = create('h3');
     headingTitle.className = 'metric-panel-title';
+    if (kind === 'scalars' && parts.length) {
+      const prefix = create('span',parts.join('/')+'/');
+      prefix.className = 'scalar-path-prefix';
+      headingTitle.append(prefix,document.createTextNode(title));
+    } else headingTitle.textContent = title;
     heading.append(headingTitle);
     if (kind === 'scalars') {
       const close = create('button','×');
@@ -849,7 +858,7 @@ async function refreshPanel(state, snapshotOnly = false) {
           JSON.stringify([runKey(group.runs[index]),state.tag]),item.points));
       }
       if (!current()) return;
-      const raw = active.map(run => ({run:runLabel(run),runKey:runKey(run),
+      const raw = active.map(run => ({run:run.name,runKey:runKey(run),
         points:scalarCache.get(JSON.stringify([runKey(run),state.tag]))}));
       state.scalarRaw = raw;
       state.rebuildScalar = () => {
@@ -882,7 +891,7 @@ async function refreshPanel(state, snapshotOnly = false) {
             ...result.snapshot,
             snapshot:result.snapshot,
             step:result.step,
-            run:runLabel(run),
+            run:run.name,
             runName:run.name,
             backend:run.backend,
             projectId:run.projectId,
@@ -942,7 +951,7 @@ async function refreshPanel(state, snapshotOnly = false) {
         }));
         if (!current()) return;
         const series = results.flatMap(group => group.items.map((item,index) => ({
-          ...item,run:runLabel(group.runs[index]),runKey:runKey(group.runs[index])
+          ...item,run:group.runs[index].name,runKey:runKey(group.runs[index])
         })));
         drawHistogram(state,series);
         if (timeline) {
@@ -1362,9 +1371,11 @@ async function refreshDashboard() {
 el('refreshDashboard').onclick = refreshDashboard;
 document.addEventListener('keydown',event => {
   const target = event.target;
-  if (event.key.toLowerCase() !== 'r' || event.ctrlKey || event.metaKey || event.altKey
+  const key = event.key.toLowerCase();
+  if (!['r','s','i'].includes(key) || event.ctrlKey || event.metaKey || event.altKey
       || !(target instanceof Element) || target.isContentEditable || target.closest('input,textarea,select')
       || el('runColorPicker').open || el('projectConfig').open) return;
   event.preventDefault();
-  refreshDashboard();
+  if (key === 'r') refreshDashboard();
+  else chooseTab(key === 's' ? 'scalars' : 'images');
 });
