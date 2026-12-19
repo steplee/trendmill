@@ -1,6 +1,6 @@
 const palette = [
-  '#77d6c2','#ffad7a','#9eafff','#f19dbc','#e8d86e','#74bde8',
-  '#a5d47a','#e77c72','#be91e5','#e59a3e','#5db7b7','#d2a393'
+  '#a8e6cf','#ffcad4','#c9c3ff','#ffe6a7','#a9d8ff','#d2f0a5',
+  '#e7b7ff','#ffc2a1','#9be3e1','#f1d0b5','#b8c7ff','#f0b7d3'
 ];
 
 const element = (tag, text) => Object.assign(document.createElement(tag),

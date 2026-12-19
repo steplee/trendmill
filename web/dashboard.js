@@ -40,8 +40,8 @@ const scalarCache = new Map();
 let scalarGroupRoot;
 let scalarGroupSequence = 0;
 let smoothingTimer;
-const palette = ['#82ead1','#ffba8a','#aab5ff','#fda7c5','#f1e589','#80cbff',
-  '#a6df78','#ef8275','#c99af4','#f4a64f','#62c8c9','#d9b3a1'];
+const palette = ['#a8e6cf','#ffcad4','#c9c3ff','#ffe6a7','#a9d8ff','#d2f0a5',
+  '#e7b7ff','#ffc2a1','#9be3e1','#f1d0b5','#b8c7ff','#f0b7d3'];
 function defaultRunColor(run) {
   return palette[Math.max(0,settings.paletteRuns.indexOf(run)) % palette.length];
 }
