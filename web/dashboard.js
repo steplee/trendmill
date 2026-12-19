@@ -85,6 +85,9 @@ function editRunColor(run,label=run) {
     for (const button of el('runs').querySelectorAll('.run-swatch')) {
       if (button.dataset.run === run) button.style.setProperty('--run-color',color);
     }
+    for (const caption of document.querySelectorAll('.image-panel-caption')) {
+      if (caption.dataset.run === run) caption.style.setProperty('--run-color',color);
+    }
     for (const state of panels.values()) {
       state.redraw?.();
       state.entropy?.redraw?.();
@@ -247,6 +250,22 @@ function panel(key) {
   const controls = create('div');
   controls.className = 'controls';
   const body = create('div');
+  if (kind === 'images') {
+    body.className = 'image-panel-body';
+    body.addEventListener('click', event => {
+      const image = event.target.closest('img');
+      if (!image || !body.contains(image)) return;
+      image.classList.toggle('image-expanded');
+      image.setAttribute('aria-expanded',String(image.classList.contains('image-expanded')));
+      image.title = image.classList.contains('image-expanded') ? 'Click to fit image' : 'Click to view full size';
+    });
+    body.addEventListener('keydown', event => {
+      if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('img')) {
+        event.preventDefault();
+        event.target.click();
+      }
+    });
+  }
   const state = {kind,tag,card,body,controls,version:0};
   if (kind !== 'scalars') {
     const label = create('label','Step ');
@@ -937,13 +956,23 @@ async function refreshPanel(state, snapshotOnly = false) {
         if(to!==undefined) query.set('step',to);
         const response = await fetch(runApi(run,'/image?'+query));
         const figure = create('figure');
+        const caption = create('figcaption',response.ok
+          ? runLabel(run)+' · step '+response.headers.get('x-trendmill-step')
+          : runLabel(run)+' · No image in range');
+        caption.className = 'image-panel-caption';
+        caption.dataset.run = runKey(run);
+        caption.style.setProperty('--run-color',runColor(runKey(run)));
         if(response.ok){
           const image = create('img');
           image.alt = state.tag + ' from ' + runLabel(run);
+          image.tabIndex = 0;
+          image.setAttribute('role','button');
+          image.setAttribute('aria-expanded','false');
+          image.title = 'Click to view full size';
           image.src = URL.createObjectURL(await response.blob());
           image.onload = image.onerror = () => URL.revokeObjectURL(image.src);
-          figure.append(image,create('figcaption',runLabel(run)+' · step '+response.headers.get('x-trendmill-step')));
-        } else figure.append(create('figcaption',runLabel(run)+' · No image in range'));
+          figure.append(caption,image);
+        } else figure.append(caption);
         return figure;
       }));
       if(current()) state.body.replaceChildren(...figures);
