@@ -37,6 +37,8 @@ let catalogSignature = '';
 const panels = new Map();
 const groups = new Map();
 const scalarCache = new Map();
+let scalarGroupRoot;
+let scalarGroupSequence = 0;
 let smoothingTimer;
 const palette = ['#82ead1','#ffba8a','#aab5ff','#fda7c5','#f1e589','#80cbff',
   '#a6df78','#ef8275','#c99af4','#f4a64f','#62c8c9','#d9b3a1'];
@@ -999,23 +1001,79 @@ async function refreshPanel(state, snapshotOnly = false) {
     }
   }
 }
+function ensureScalarGroupRoot() {
+  if (scalarGroupRoot?.container.isConnected) return scalarGroupRoot;
+  const container = create('div');
+  container.className = 'scalar-group-tabs';
+  const tablist = create('div');
+  tablist.className = 'scalar-group-tablist';
+  tablist.setAttribute('role','tablist');
+  tablist.setAttribute('aria-label','Scalar groups');
+  const panels = create('div');
+  panels.className = 'scalar-group-panels';
+  container.append(tablist,panels);
+  el('panels').append(container);
+  scalarGroupRoot = {container,tablist,panels,items:new Map(),active:null};
+  return scalarGroupRoot;
+}
+function activateScalarGroup(root, key) {
+  root.active = key;
+  for (const [itemKey,item] of root.items) {
+    const selected = itemKey === key;
+    item.tab.setAttribute('aria-selected',String(selected));
+    item.tab.tabIndex = selected ? 0 : -1;
+    item.section.hidden = !selected;
+  }
+}
 function panelGroup(parts) {
   const key = parts.join('/');
   if (groups.has(key)) return groups.get(key);
-  const section = create(parts.length ? 'details' : 'div');
+  const scalarOuter = activeKind === 'scalars' && parts.length === 1;
+  const section = create(scalarOuter ? 'section' : parts.length ? 'details' : 'div');
   const grid = create('div');
   const children = create('div');
   grid.className = 'panel-grid';
   children.className = 'panel-groups';
   if (parts.length) {
-    section.className = 'metric-group';
+    section.className = scalarOuter ? 'metric-group scalar-group-panel' : 'metric-group';
     section.setAttribute('aria-label', key);
-    disclosure(section,parts.at(-1),'group:' + JSON.stringify([activeKind,key]));
+    if (!scalarOuter) disclosure(section,parts.at(-1),'group:' + JSON.stringify([activeKind,key]));
   }
   section.append(grid,children);
-  const container = parts.length > 1 ? panelGroup(parts.slice(0,-1)).children : el('panels');
-  container.append(section);
-  const group = {section, grid, children};
+  let tab;
+  if (scalarOuter) {
+    const root = ensureScalarGroupRoot();
+    const id = ++scalarGroupSequence;
+    tab = create('button',parts[0]);
+    tab.type = 'button';
+    tab.className = 'scalar-group-tab';
+    tab.id = 'scalar-group-tab-'+id;
+    tab.setAttribute('role','tab');
+    section.id = 'scalar-group-panel-'+id;
+    section.setAttribute('role','tabpanel');
+    section.setAttribute('aria-labelledby',tab.id);
+    tab.setAttribute('aria-controls',section.id);
+    tab.onclick = () => activateScalarGroup(root,key);
+    tab.onkeydown = event => {
+      if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+      event.preventDefault();
+      const keys = [...root.items.keys()];
+      const index = keys.indexOf(key);
+      const next = event.key === 'Home' ? keys[0] : event.key === 'End' ? keys.at(-1)
+        : keys[(index+(event.key === 'ArrowRight' ? 1 : -1)+keys.length)%keys.length];
+      activateScalarGroup(root,next);
+      root.items.get(next).tab.focus();
+    };
+    root.tablist.append(tab);
+    root.panels.append(section);
+    root.items.set(key,{tab,section});
+    if (root.active === null) activateScalarGroup(root,key);
+    else activateScalarGroup(root,root.active);
+  }
+  const container = parts.length > 1 ? panelGroup(parts.slice(0,-1)).children
+    : scalarOuter ? undefined : el('panels');
+  if (container) container.append(section);
+  const group = {section, grid, children,tab};
   groups.set(key, group);
   return group;
 }
@@ -1023,7 +1081,17 @@ function pruneGroups() {
   for (const [key,group] of [...groups].reverse()) {
     if (!group.grid.childElementCount && !group.children.childElementCount) {
       group.section.remove();
+      group.tab?.remove();
+      scalarGroupRoot?.items.delete(key);
       groups.delete(key);
+    }
+  }
+  if (scalarGroupRoot) {
+    if (!scalarGroupRoot.items.size) {
+      scalarGroupRoot.container.remove();
+      scalarGroupRoot = undefined;
+    } else if (!scalarGroupRoot.items.has(scalarGroupRoot.active)) {
+      activateScalarGroup(scalarGroupRoot,scalarGroupRoot.items.keys().next().value);
     }
   }
 }
@@ -1371,6 +1439,16 @@ async function refreshDashboard() {
 el('refreshDashboard').onclick = refreshDashboard;
 document.addEventListener('keydown',event => {
   const target = event.target;
+  if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey && !event.altKey
+      && scalarGroupRoot?.container.isConnected && scalarGroupRoot.items.size > 1
+      && !el('runColorPicker').open && !el('projectConfig').open) {
+    event.preventDefault();
+    const keys = [...scalarGroupRoot.items.keys()];
+    const index = keys.indexOf(scalarGroupRoot.active);
+    const next = keys[(index+(event.shiftKey ? -1 : 1)+keys.length)%keys.length];
+    activateScalarGroup(scalarGroupRoot,next);
+    return;
+  }
   const key = event.key.toLowerCase();
   if (!['r','s','i'].includes(key) || event.ctrlKey || event.metaKey || event.altKey
       || !(target instanceof Element) || target.isContentEditable || target.closest('input,textarea,select')
