@@ -7,6 +7,7 @@ from pathlib import Path
 from ._native import NativeWriter
 from ._progress import ProgressLogger, configure_logging
 from .reader import RunReader
+from .live import LivePublisher
 
 
 def _to_cpu(value):

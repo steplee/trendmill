@@ -110,6 +110,10 @@ dialog{color:inherit;background:var(--surface);border:1px solid var(--line);padd
 #projectConfigError{color:var(--danger);margin:8px 0 0}
 #projectConfigError:empty{display:none}
 @media(max-width:540px){.project-source{grid-template-columns:1fr}.project-source button{justify-self:start}}
+#liveDialog{width:min(900px,calc(100% - 32px));max-height:85vh}
+#liveImages{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
+#liveImages figure{margin:0;min-width:0}#liveImages img{display:block;width:100%;object-fit:contain}
+#liveTensors pre{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 <header>
 <h1><img src="./logo.svg" width="32" height="32" alt="">Trendmill</h1>
@@ -174,6 +178,15 @@ dialog{color:inherit;background:var(--surface);border:1px solid var(--line);padd
 <label>Value <output id="valueValue"></output><input id="value" type="range" min="0" max="100"></label>
 <div class="color-actions"><button type="button" id="resetRunColor">Reset color</button><button value="done">Done</button></div>
 </form>
+</dialog>
+<dialog id="liveDialog" aria-labelledby="liveTitle">
+<h2 id="liveTitle">Live</h2>
+<form method="dialog"><button>Close</button></form>
+<label for="liveStream">Stream</label>
+<input id="liveStream" value="preview" maxlength="128">
+<p id="liveStatus" role="status"></p>
+<div id="liveImages"></div>
+<div id="liveTensors"></div>
 </dialog>
 <script type="module" src="./dashboard.js"></script>
 </html>

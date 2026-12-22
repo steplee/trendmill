@@ -36,6 +36,7 @@ struct Project {
 
 #[derive(Clone)]
 struct App {
+    live: Arc<extra::live::Live>,
     projects: Arc<Mutex<Vec<Project>>>,
     registry: PathBuf,
     index: Arc<Mutex<BTreeMap<PathBuf, Segment>>>,
@@ -685,11 +686,15 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         Err(error) => return Err(error.into()),
     };
     let app = App {
+        live: Default::default(),
         registry,
         projects: Arc::new(Mutex::new(projects)),
         index: Default::default(),
     };
+    extra::live::start(app.live.clone());
     let router = Router::new()
+        .route("/api/v1/projects/{id}/live", post(extra::live::view).put(extra::live::publish))
+        .route("/api/v1/projects/{id}/live/demand", get(extra::live::demand))
         .route(
             "/",
             get(|| async {

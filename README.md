@@ -205,3 +205,38 @@ inspect that same batch item and query cell in every layer. Layers share a singl
 affine quantization per image, direction, and head.
 
 Existing `log_self_attention` calls and recorded self-attention runs still work.
+
+## View live training previews
+
+Click **Live** next to a run in the dashboard. The publisher needs the backend
+URL, the project ID from `/api/v1/projects`, and the run name shown in the
+dashboard. The run must already appear in the catalog through normal logging.
+
+```python
+from trendmill import LivePublisher
+
+with LivePublisher("http://localhost:7272", 1, "seed-1") as live:
+    for step, (images, labels) in enumerate(loader, start=1):
+        train_step(images, labels)
+        with live.request(step) as preview:
+            if preview:
+                indices = preview.indices(len(images), max_items=4)
+                preview.send_images("inputs", [images[i] for i in indices])
+                preview.send_tensor("labels", labels[indices])
+```
+
+Keep preview-only computation inside the guard. For example, four indices in
+a batch of sixteen are `0, 4, 8, 12`. The publisher offers at most one frame
+per second, with up to eight JPEG images and eight tensor slices per frame.
+Each tensor slice can contain up to 256 values. Images use the same input
+layouts as `log_image` and are resized to fit within 384 × 384 pixels.
+Use `stream="validation"` and enter that name in the Live panel to view a
+named stream. The default is `preview`.
+
+An open Live panel in a visible tab renews a four-second lease. After it
+expires, training does no preview extraction, GPU transfers, encoding, or
+uploads. An enabled publisher still checks demand once per second in a
+background thread, and the training hook checks the cached lease locally.
+Only the latest frame is kept in memory and no frames are written to disk.
+Distributed jobs using the `RANK` environment variable publish from rank zero
+only. Set `enabled=False` to disable the publisher and its background thread.

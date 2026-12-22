@@ -204,7 +204,11 @@ function tree(parent, entries, changed, groupChanged) {
       swatch.setAttribute('aria-label','Change color for ' + (entry.label ?? entry.key));
       swatch.style.setProperty('--run-color',entry.color);
       swatch.onclick = () => editRunColor(entry.key,entry.label ?? entry.key);
-      row.append(swatch,label);
+      const live = create('button','Live');
+      live.type = 'button';
+      live.setAttribute('aria-label','Open live previews for ' + entry.label);
+      live.onclick = () => openLive(runs.find(run => runKey(run) === entry.key));
+      row.append(swatch,label,live);
       container.append(row);
     } else container.append(label);
   }
@@ -1457,3 +1461,68 @@ document.addEventListener('keydown',event => {
   if (key === 'r') refreshDashboard();
   else chooseTab(key === 's' ? 'scalars' : 'images');
 });
+
+let liveRun;
+let liveRequest;
+let liveTimer;
+function stopLive() {
+  clearTimeout(liveTimer);
+  liveRequest?.abort();
+  liveRequest = undefined;
+}
+async function refreshLive() {
+  stopLive();
+  if (!el('liveDialog').open || document.visibilityState !== 'visible') return;
+  const stream = el('liveStream').value.trim();
+  if (!stream) return;
+  const controller = new AbortController();
+  liveRequest = controller;
+  const query = new URLSearchParams({run: liveRun.name, stream});
+  try {
+    const response = await fetch(runApi(liveRun,'/live?' + query), {
+      method:'POST', signal:controller.signal
+    });
+    if (!response.ok) throw new Error('Live preview unavailable');
+    const frame = response.status === 204 ? null : await response.json();
+    if (controller.signal.aborted) return;
+    el('liveStatus').textContent = frame ? 'Step ' + frame.step : 'Waiting for a training preview';
+    const tiles = frame ? frame.images.map(item => {
+      const tile = create('figure');
+      const image = create('img');
+      image.src = 'data:image/jpeg;base64,' + item.jpeg;
+      image.alt = item.tag;
+      tile.append(image,create('figcaption',item.tag));
+      return tile;
+    }) : [];
+    const tensors = frame ? frame.tensors.map(item => {
+      const block = create('section');
+      block.append(create('h3',item.tag),
+        create('pre',item.dtype + ' [' + item.shape.join(', ') + ']\n' + item.values.join(', ')));
+      return block;
+    }) : [];
+    el('liveImages').replaceChildren(...tiles);
+    el('liveTensors').replaceChildren(...tensors);
+  } catch {
+    if (!controller.signal.aborted) el('liveStatus').textContent = 'Live preview unavailable';
+  } finally {
+    if (!controller.signal.aborted) liveTimer = setTimeout(refreshLive,1000);
+  }
+}
+function openLive(run) {
+  if (!run) return;
+  liveRun = run;
+  el('liveTitle').textContent = 'Live · ' + runLabel(run);
+  el('liveDialog').showModal();
+  resetLive();
+}
+function resetLive() {
+  el('liveImages').replaceChildren();
+  el('liveTensors').replaceChildren();
+  el('liveStatus').textContent = 'Waiting for a training preview';
+  refreshLive();
+}
+el('liveDialog').addEventListener('close',stopLive);
+el('liveStream').addEventListener('change',resetLive);
+document.addEventListener('visibilitychange',refreshLive);
+window.addEventListener('pagehide',stopLive);
+window.addEventListener('pageshow',refreshLive);
