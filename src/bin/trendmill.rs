@@ -528,6 +528,7 @@ async fn image(
                     [
                         ("content-type", content_type.to_string()),
                         ("x-trendmill-step", step.to_string()),
+                        ("cache-control", "private, max-age=600".to_string()),
                     ],
                     bytes,
                 ))
